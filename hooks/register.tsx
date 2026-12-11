@@ -30,6 +30,10 @@ const LOOK: ThemeSetArgs = {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    await $.command.register({
+      name: 'moonlit',
+      description: 'Turn on the Moonlit Sky theme and say whether this app can show it',
+    })
     const unpainted = problems.find(line => line.startsWith("Desktop won't paint"))
 
     if (unpainted !== undefined) {
@@ -51,5 +55,14 @@ export const register: Register = on => {
     const { Svg } = $.ui.resolve(e)
 
     return <Svg source={SCENE} alt="An ASCII night sky with a crescent moon, drifting clouds and twinkling stars" isInteractive />
+  })
+
+  on('command.run', { command: 'moonlit' }, async $ => {
+    const set = await $.theme.set(LOOK)
+
+    if (set.isDrawn) {
+      return { text: 'Moonlit Sky is on. You see it in the Claude desktop and mobile apps; a terminal or web page shows no theme.' }
+    }
+    return { text: `Moonlit Sky is on, but nothing here can draw it: ${set.reason}` }
   })
 }
