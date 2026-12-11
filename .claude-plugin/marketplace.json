@@ -1,0 +1,7 @@
+{
+  "name": "moonlit-sky",
+  "owner": { "name": "pokemonola" },
+  "plugins": [
+    { "name": "moonlit-sky", "source": "./", "description": "Moonlit Sky: a live ASCII night sky with a crescent moon, drifting clouds and twinkling stars behind your Claude chat." }
+  ]
+}
