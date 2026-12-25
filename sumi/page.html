@@ -72,6 +72,7 @@ textarea.note{position:absolute;inset:0;width:100%;height:100%;resize:none;borde
 .walls{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
 .walls button{border-radius:15px;overflow:hidden;border:2px solid var(--line);text-align:left;font-weight:600;font-size:.86rem}
 .walls canvas{display:block;width:100%;height:72px}.walls span{display:block;padding:7px 10px}
+.walls .plus{border-style:dashed;border-color:#ffffff80;background:#ffffff14}.plus i{display:grid;place-items:center;height:72px}.plus svg{width:26px;height:26px}.mine{position:relative;display:grid}.mine span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.walls .bin{position:absolute;top:4px;right:4px;width:34px;height:34px;border-radius:50%;border:1px solid #ffffff59;background:#000000a6;display:grid;place-items:center}.bin svg{width:14px;height:14px}
 .walls [aria-pressed=true]{border-color:var(--blue)}
 .row{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}.row span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row button,.go{padding:9px 16px;border-radius:999px;background:#ffffff24;border:1px solid #ffffff2b;box-shadow:inset 0 1px 0 #ffffff59;font-weight:600}
@@ -203,6 +204,7 @@ textarea.note{position:absolute;inset:0;width:100%;height:100%;resize:none;borde
     const c = WALLS[key], g = cv.getContext("2d");
     cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
     let seed = 77; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    if (c.pic) { const k = Math.max(W / c.pic.width, H / c.pic.height), w = c.pic.width * k, h = c.pic.height * k; g.imageSmoothingQuality = "high"; return g.drawImage(c.pic, (W - w) / 2, (H - h) / 2, w, h); }
     if (c.gl) return paintGalaxy(g, W, H);
     if (c.ridges) return paintRidges(g, c, W, H);
     const S = Math.max(W * 0.62, H);
@@ -562,7 +564,7 @@ void main(){
     airCv.width = W * ad; airCv.height = H * ad; ag.setTransform(ad, 0, 0, ad, 0, 0);
     stars = c.space || (c.gl && !lit) ? makeStars(W, H, small() ? 1500 : 3000) : []; waves = [];
     if (stars.length && still.matches) drawStars(ag, stars, W, H, 0, 1);
-    flakes = c.gl ? [] : Array.from({ length: Math.min(110, W / 9) }, () => ({ x: Math.random() * W, y: Math.random() * H, z: 0.3 + Math.random() }));
+    flakes = c.gl || c.pic ? [] : Array.from({ length: Math.min(110, W / 9) }, () => ({ x: Math.random() * W, y: Math.random() * H, z: 0.3 + Math.random() }));
   }
   let lastAir = 0;
   function air(now) {
@@ -843,12 +845,15 @@ void main(){
   }
   function openSettings() {
     const box = el("div", { class: "pad" }); openWindow("settings", "Settings", 540, 560).body.append(box);
-    (function draw(focus) {
+    (function draw(focus, note = "") {
       const L = look(), set = (k, v) => { save("look", { ...look(), [k]: v }); applyCursor(); };
       const walls = el("div", { class: "walls" }, ...Object.keys(WALLS).map((k) => {
         const cv = thumb(k);
-        return el("button", { id: "w-" + k, "aria-pressed": String(k === wall), onclick: () => { wall = k; save("wall", k); repaint(); draw("w-" + k); } }, cv, el("span", {}, WALLS[k].name));
+        const pickIt = el("button", { id: "w-" + k, "aria-pressed": String(k === wall), onclick: () => { wall = k; save("wall", k); repaint(); draw("w-" + k); } }, cv, el("span", {}, WALLS[k].name));
+        return !WALLS[k].pic ? pickIt : el("div", { class: "mine" }, pickIt, el("button", { class: "bin", "aria-label": "Remove " + WALLS[k].name, html: I.x, onclick: () => { dropWall(k); draw(); } }));
       }));
+      const said = el("p", { class: "dim", role: "status" }, note), file = el("input", { type: "file", accept: "image/*", multiple: "", hidden: "", onchange: async () => { if (!file.files.length) return; said.textContent = "Adding\u2026"; const msg = await addWalls([...file.files]); draw("w-add", msg); } });
+      walls.prepend(el("button", { id: "w-add", class: "plus", onclick: () => file.click() }, el("i", { html: I.plus }), el("span", {}, "Add your own")), file);
       const chips = (k, tryIt) => el("div", { class: "chips" }, ...Object.entries(LOOK[k]).map(([v, name]) => el("button", { id: k + "-" + v, "aria-pressed": String(L[k] === v), ...(tryIt ? { "data-quiet": "" } : {}), onclick: (e) => {
         set(k, v); const b = e.currentTarget.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
         if (k === "sound") { playSound(v); tapFx(x, y); } else if (k === "fx") { tapFx(x, y, v); playSound(); }
@@ -860,7 +865,7 @@ void main(){
       const n = el("input", { placeholder: "Name", "aria-label": "Shortcut name", maxlength: "20", required: "" }), u = el("input", { placeholder: "example.com", "aria-label": "Shortcut address", autocapitalize: "none", required: "", oninput: () => u.setCustomValidity("") });
       const list = sites.map((s, i) => el("div", { class: "row" }, el("span", {}, s[0]), el("button", { onclick: () => { sites = sites.filter((x, j) => j !== i); keep(); } }, "Remove")));
       const keep = () => { save("sites", sites); icons(); draw(); };
-      box.replaceChildren(mode, el("h3", {}, "Wallpaper"), walls,
+      box.replaceChildren(mode, el("h3", {}, "Wallpaper"), walls, said,
         el("h3", {}, "Cursor"), chips("cur"), el("h3", {}, "Cursor trail"), chips("trail"), el("h3", {}, "Click effect"), chips("fx", true), el("h3", {}, "Click sound"), chips("sound", true), el("label", { class: "vol" }, "Volume", vol), pad,
         still.matches ? el("p", {}, "Your device is set to reduce motion, so trails, click effects and the moving galaxy are off.") : "",
         el("h3", {}, "Shortcuts"), ...list,
@@ -916,6 +921,32 @@ void main(){
   tick(); setInterval(tick, 1000);
   let wide = innerWidth; addEventListener("resize", () => { if (innerWidth === wide && small()) return; wide = innerWidth; repaint(); icons(); });
   const pill = document.getElementById("pill"); pill.insertAdjacentHTML("afterbegin", G.find); pill.addEventListener("click", spotlight);
+  // ---------- Your own wallpapers: kept in this browser, never sent to the server ----------
+  const shelf = (mode, act) => new Promise((ok, no) => {
+    const o = indexedDB.open("sumi", 1); o.onupgradeneeded = () => o.result.createObjectStore("walls", { keyPath: "id" }); o.onerror = () => no(o.error);
+    o.onsuccess = () => { const t = o.result.transaction("walls", mode), q = act(t.objectStore("walls")); t.oncomplete = () => { o.result.close(); ok(q.result); }; t.onerror = t.onabort = () => { o.result.close(); no(t.error); }; };
+  });
+  const toCanvas = async (blob, most) => {
+    const u = URL.createObjectURL(blob), im = new Image();
+    try { im.src = u; await im.decode(); const k = Math.min(1, most / Math.max(im.naturalWidth, im.naturalHeight)), cv = el("canvas", { width: Math.max(1, im.naturalWidth * k | 0), height: Math.max(1, im.naturalHeight * k | 0) }), g = cv.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height); return cv; } finally { URL.revokeObjectURL(u); }
+  };
+  async function addWalls(files) {
+    let last = null, bad = 0, unsaved = false;
+    for (const f of files) {
+      try {
+        const pic = await toCanvas(f, 2400), id = "my-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name = f.name.replace(/\.\w+$/, "").slice(0, 24) || "My picture";
+        WALLS[id] = { name, pic }; last = id;
+        try { const b = await new Promise((ok) => pic.toBlob(ok, "image/jpeg", 0.88)); const data = await b.arrayBuffer(); await shelf("readwrite", (t) => t.put({ id, name, data })); } catch { unsaved = true; }
+      } catch { bad++; }
+    }
+    if (last) { wall = last; save("wall", wall); repaint(); }
+    return bad ? "Some files couldn't be opened. Use a photo, PNG or JPEG." : unsaved ? "Added, but this browser couldn't save it, so it'll be gone after a reload." : "";
+  }
+  function dropWall(id) { delete WALLS[id]; thumbs.delete(id); shelf("readwrite", (t) => t.delete(id)).catch(() => {}); if (wall === id) { wall = "hole"; save("wall", wall); repaint(); } }
+  (async () => {
+    const want = saved("wall", "hole");
+    try { for (const w of await shelf("readonly", (t) => t.getAll())) { WALLS[w.id] = { name: w.name, pic: await toCanvas(new Blob([w.data], { type: "image/jpeg" }), 2400) }; if (w.id === want && saved("wall") === want) { wall = want; repaint(); } } } catch {}
+  })();
   repaint(); icons(); applyCursor(); requestAnimationFrame(air);
   setTimeout(() => document.body.classList.add("ready"), 1300);
 }
