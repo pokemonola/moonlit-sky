@@ -33,12 +33,13 @@ const signedIn = (req) => !PASSWORD || valid("cookie", /(?:^|;\s*)sumi=([\w-]+)/
 let failures = [];
 
 // ---------- Never let the proxy reach private networks ----------
-const PRIVATE = new net.BlockList();
+// Two lists, because one mixed list matches every IPv4 address against the IPv6 "::ffff:" range.
+const PRIVATE4 = new net.BlockList(), PRIVATE6 = new net.BlockList();
 for (const [ip, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16],
-  ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3]]) PRIVATE.addSubnet(ip, bits, "ipv4");
+  ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3]]) PRIVATE4.addSubnet(ip, bits, "ipv4");
 for (const [ip, bits] of [["::", 96], ["::ffff:0:0", 96], ["64:ff9b::", 32], ["2002::", 16], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]])
-  PRIVATE.addSubnet(ip, bits, "ipv6");
-function isPrivate(ip) { return PRIVATE.check(ip, net.isIPv6(ip) ? "ipv6" : "ipv4"); }
+  PRIVATE6.addSubnet(ip, bits, "ipv6");
+function isPrivate(ip) { return net.isIPv6(ip) ? PRIVATE6.check(ip, "ipv6") : PRIVATE4.check(ip, "ipv4"); }
 function lookup(host, options, done) {
   dns.lookup(host, { ...options, all: true }, (err, list) => {
     if (err) return done(err);
