@@ -75,6 +75,7 @@ async function handle(req, res) {
     return page(res, signedIn(req) ? desktopPage() : loginPage(""));
   }
   if (path === "/healthz") return send(res, 200, "ok");
+  if (path === "/check") return check(res);
   if (path === "/api/search" && req.method === "POST") return search(req, res);
   if (path === "/login" && req.method === "POST" && PASSWORD) return login(req, res);
 
@@ -382,6 +383,28 @@ function loginPage(error) {
   return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sumi</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-content:center;background:#060607;color:#f4f4f1;${FONT}}form{width:min(320px,86vw)}h1{font-size:3.4rem;letter-spacing:-.05em;margin:0 0 20px}label{display:block;margin-bottom:6px;color:#b5b5b1}input,button{box-sizing:border-box;width:100%;font:inherit;font-size:1.05rem;padding:12px 14px;border-radius:10px;border:1px solid #55555a}input{background:#151517;color:inherit}button{margin-top:10px;background:#f4f4f1;color:#0a0a0b;font-weight:700;cursor:pointer}p{color:#ff8d7d;min-height:1.5em}:focus-visible{outline:3px solid #ff5a3c;outline-offset:2px}</style>
 <form method="post" action="/login"><h1>Sumi</h1><label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required autofocus><button>Unlock</button><p role="alert">${esc(error)}</p></form></html>`;
+}
+
+// ---------- Self-test: opens a fixed list of public pages through this proxy and shows how each went ----------
+const CHECKS = ["https://example.com/", "https://en.wikipedia.org/wiki/Duck", "https://html.duckduckgo.com/html/?q=duck", "https://lite.duckduckgo.com/lite/?q=duck", "https://www.bing.com/search?q=duck", "https://search.brave.com/search?q=duck", "https://www.mojeek.com/search?q=duck", "https://www.google.com/search?q=duck", "https://m.youtube.com/", "https://www.tiktok.com/", "https://www.roblox.com/", "https://old.reddit.com/", "https://www.reddit.com/", "https://discord.com/", "https://weather.gc.ca/", "https://news.ycombinator.com/", "https://www.cbc.ca/news", "https://www.gutenberg.org/"];
+let checked = null;
+async function check(res) {
+  if (!checked || Date.now() - checked.at > 300e3) {
+    const token = pass("proxy", 0.1), one = async (site) => {
+      let url = `/p/${token}/${site.replace("://", "/")}`, hops = 0;
+      try {
+        for (;;) {
+          const r = await fetch(`http://127.0.0.1:${PORT}${url}`, { redirect: "manual", signal: AbortSignal.timeout(25000), headers: { host: "localhost", "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", accept: "text/html,application/xhtml+xml,*/*;q=0.8", "accept-language": "en-CA,en;q=0.9", "sec-fetch-dest": "iframe" } });
+          const to = r.headers.get("location");
+          if (to && hops++ < 6) { url = to; continue; }
+          const t = await r.text(), at = url.split("/").slice(4, 6).join("/");
+          return `${site} -> ${r.status}, ${t.length} characters, ${hops} redirects, ended at ${at}, title: ${(/<title[^>]*>([^<]*)/i.exec(t)?.[1] || "none").trim().slice(0, 70)}`;
+        }
+      } catch (e) { return `${site} -> failed: ${e.cause?.code || e.name}`; }
+    };
+    checked = { at: Date.now(), text: Promise.all(CHECKS.map(one)) };
+  }
+  send(res, 200, "Sumi self-test\n\n" + (await checked.text).join("\n"));
 }
 
 // ---------- Search: a small relay to DuckDuckGo's plain results page ----------
