@@ -826,8 +826,12 @@ void main(){
         };
         const ask = async (fields) => { try { const r = await fetch("/api/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(fields) }); return await r.json(); } catch { return { error: "offline" }; } };
         if (found.has(p.key)) return fill(found.get(p.key));
-        const stop = (t.stop = new AbortController()), lead = { YouTube: "youtube video ", TikTok: "tiktok video ", Spotify: "open.spotify.com " }[p.name] || "";
-        let d = await ask({ q: lead + p.q });
+        const stop = (t.stop = new AbortController());
+        let d;
+        if (p.site) { // several wordings at once, since the search can't be limited to one site
+          const lists = await Promise.all([p.q + " video", p.q, "funny " + p.q + " videos " + p.name, p.q + " " + p.name].map((q) => ask({ q }))), ok = lists.filter((l) => !l.error);
+          d = ok.length ? { results: ok.flatMap((l) => l.results).filter((r, i, all) => all.findIndex((o) => o.url === r.url) === i), next: ok.at(-1).next } : lists[0];
+        } else d = await ask({ q: p.q });
         // Inside YouTube, TikTok and Spotify, keep only what can play here, looking a few pages deep.
         if (p.site && !d.error) {
           const mine = (l) => l.filter((r) => embedOf(r.url, location.hostname) && playerOf(r.url)?.name === p.name), all = d.results; let good = mine(all), next = d.next;

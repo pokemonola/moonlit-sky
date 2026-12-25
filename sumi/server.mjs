@@ -389,7 +389,7 @@ function loginPage(error) {
 // ---------- Self-test: runs a few fixed searches, to show whether search and the internet connection work ----------
 let checked = null;
 async function check(res) {
-  if (!checked || Date.now() - checked.at > 300e3) checked = { at: Date.now(), text: Promise.all(["funny cats", "youtube video minecraft", "tiktok video roblox", "open.spotify.com drake"].map((q) => lookFor(q).then(
+  if (!checked || Date.now() - checked.at > 300e3) checked = { at: Date.now(), text: Promise.all(["minecraft", "minecraft video", "funny minecraft videos youtube", "watch minecraft on youtube", "funny roblox tiktok", "drake album spotify"].map((q) => lookFor(q).then(
     (d) => `search "${q}": ${d.results.length} results, ${d.results.filter((x) => embedUrl(x.url, "x")).length} playable`, (e) => `search "${q}": failed, ${e.message}`))) };
   send(res, 200, "Sumi self-test\n\n" + (await checked.text).join("\n"));
 }
