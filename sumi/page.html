@@ -149,7 +149,11 @@ textarea.note{position:absolute;inset:0;width:100%;height:100%;resize:none;borde
 .ask{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:15px 17px;border-radius:20px;background:#ffffff17;border:1px solid #ffffff26;box-shadow:inset 0 1px 0 #ffffff40;font-size:.92rem;line-height:1.35;color:var(--dim)}.ask strong{display:block;color:var(--text);font-size:1.03rem}.ask svg{width:26px;height:26px;color:#fff}.ask:active{background:#ffffff33}
 .read p.li{position:relative;padding-left:18px;margin-bottom:7px}.li::before{content:"";position:absolute;left:4px;top:.66em;width:5px;height:5px;border-radius:50%;background:var(--dim)}
 .leave{width:40px;height:40px;display:grid;place-items:center;flex:none;border-radius:50%;color:var(--text)}.leave svg{width:17px;height:17px}
-.views .player{background:#000}.page{overscroll-behavior:contain}.hero .find{grid-column:1/-1;margin:0}.hero .find input{background:#ffffff2e;border-color:#ffffff59}.hit .read-in{padding-right:14px}
+.views .player{background:#000}
+.feed{position:absolute;inset:0;overflow-y:auto;scroll-snap-type:y mandatory;background:#000;outline:none;scrollbar-width:none}.feed section{height:100%;display:flex;flex-direction:column;scroll-snap-align:start;scroll-snap-stop:always}.clip{flex:1;min-height:0;position:relative}.feed p{margin:0;padding:12px 128px 12px 16px;height:64px;flex:none;font-weight:600;font-size:.92rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.clip iframe{background:#000}.updown{position:absolute;right:10px;bottom:8px;display:flex;gap:8px;z-index:3}.updown button{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#2a2c3ad9;border:1px solid #ffffff4d;box-shadow:inset 0 1px 0 #ffffff66}.updown svg{width:22px;height:22px}
+.small{display:inline-block;padding:10px 0;color:var(--dim)}
+.page{overscroll-behavior:contain}.hero .find{grid-column:1/-1;margin:0}.hero .find input{background:#ffffff2e;border-color:#ffffff59}.hit .read-in{padding-right:14px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -644,11 +648,12 @@ void main(){
   const PLAYERS = [
     [/(^|\.)youtube\.com$|^youtu\.be$/, "YouTube", "youtube.com/watch", "Search YouTube, then tap a video to play it here."],
     [/(^|\.)spotify\.com$/, "Spotify", "open.spotify.com", "Search for a song, album or playlist, then play it here."],
-    [/(^|\.)tiktok\.com$/, "TikTok", "tiktok.com", "Search TikTok, then tap a video to play it here."],
+    [/(^|\.)tiktok\.com$/, "TikTok", "tiktok.com", "Search for anything and swipe through the videos right here. Type a name like @roblox to see one creator."],
     [/(^|\.)twitch\.tv$/, "Twitch", "", "Type a channel's name to watch it live here."],
   ];
   // Apps on the phone, opened by their own link type. Tapping one leaves Sumi for the real app.
   const PHONE_APPS = [[/(^|\.)roblox\.com$/, "Roblox", "roblox://"], [/(^|\.)youtube\.com$|^youtu\.be$/, "YouTube", "youtube://"], [/(^|\.)tiktok\.com$/, "TikTok", "snssdk1233://"], [/(^|\.)spotify\.com$/, "Spotify", "spotify://"], [/(^|\.)twitch\.tv$/, "Twitch", "twitch://"], [/(^|\.)discord\.com$/, "Discord", "discord://"], [/(^|\.)instagram\.com$/, "Instagram", "instagram://"]];
+  const IDEAS = { TikTok: ["Funny", "Roblox", "Football", "Cooking", "Satisfying", "Pets"], YouTube: ["Roblox", "Funny", "Music videos", "Football highlights"] };
   const appOf = (u) => PHONE_APPS.find(([re]) => re.test(host(u)));
   const playerOf = (u) => { const p = PLAYERS.find(([re]) => re.test(host(u))); if (p) return { name: p[1], site: p[2], hint: p[3], find: true }; const a = appOf(u); return a && new URL(u).pathname === "/" ? { name: a[1], hint: "This opens the real " + a[1] + " app, with your account. You need the app on this device." } : null; };
   const found = new Map(); // finished searches, so Back is instant
@@ -728,21 +733,42 @@ void main(){
       }
       function lobby(d, p) {
         const s = siteLook(p.url), q = el("input", { type: "search", "aria-label": "Search " + d.name, placeholder: d.site ? "Search " + d.name : "Channel name", autocomplete: "off", autocapitalize: "none", enterkeyhint: "search", maxlength: "200" });
-        view.replaceChildren(el("div", { class: "read" }, el("div", { class: "hero", style: "--c:" + s.color }, tile(s), el("div", {}, el("small", {}, host(p.url)), el("h2", {}, d.name)), appOf(p.url) ? el("a", { class: "watch", href: appOf(p.url)[2] }, "Open the " + d.name + " app", el("i", { html: I.out })) : "",
-          !d.find ? "" : el("form", { class: "find", onsubmit: (e) => { e.preventDefault(); const text = q.value.trim(); if (!text) return; q.blur(); d.site ? t.find(text, d) : t.go("https://www.twitch.tv/" + encodeURIComponent(text.replace(/\s+/g, "").toLowerCase())); } }, q, el("button", { class: "goto", "aria-label": "Search", html: G.find }))), el("p", {}, d.hint)));
+        view.replaceChildren(el("div", { class: "read" }, el("div", { class: "hero", style: "--c:" + s.color }, tile(s), el("div", {}, el("small", {}, host(p.url)), el("h2", {}, d.name)), appOf(p.url) && !d.find ? el("a", { class: "watch", href: appOf(p.url)[2] }, "Open the " + d.name + " app", el("i", { html: I.out })) : "",
+          !d.find ? "" : el("form", { class: "find", onsubmit: (e) => { e.preventDefault(); const text = q.value.trim(); if (!text) return; q.blur(); /^@[\w.]+$/.test(text) && d.name === "TikTok" ? t.go("https://www.tiktok.com/" + text) : d.site ? t.find(text, d) : t.go("https://www.twitch.tv/" + encodeURIComponent(text.replace(/\s+/g, "").toLowerCase())); } }, q, el("button", { class: "goto", "aria-label": "Search", html: G.find }))), el("p", {}, d.hint),
+          IDEAS[d.name] ? el("div", { class: "doors" }, ...IDEAS[d.name].map((n) => el("button", { class: "go", onclick: () => t.find(n, d) }, n))) : "",
+          d.find && appOf(p.url) ? el("a", { class: "small", href: appOf(p.url)[2] }, "Open the " + d.name + " app instead") : ""));
       }
       async function results(p) {
         const state = el("p", { class: "dim", role: "status" }, "Searching\u2026"), box = el("div", { class: "text" }), wait = el("div", { class: "wait", "aria-hidden": "true" }, el("i"), el("i"), el("i")), bar = el("div", { class: "load" });
         view.replaceChildren(bar, el("div", { class: "read" }, el("h2", {}, p.q), state, box, wait));
         const calm = () => { bar.remove(); wait.remove(); };
         const card = (r) => el("div", { class: "hit" }, el("button", { class: "read-in", onclick: () => t.go(r.url, r.title) }, tile(siteLook(r.url)), el("span", {}, el("small", {}, host(r.url)), el("strong", {}, r.title), r.snippet)));
+        // TikTok results become a feed: one video per screen. Only the one on screen has a player, so the rest don't play.
+        const feed = (d) => {
+          const box = el("div", { class: "feed", tabindex: "0" }), seen = new Set(); let on = -1, busy = false, watch;
+          const step = (n) => box.children[on + n]?.scrollIntoView({ behavior: still.matches ? "auto" : "smooth" });
+          const addAll = (list) => { for (const r of list) { const src = embedOf(r.url, location.hostname); if (!src?.includes("/player/v1/") || seen.has(src)) continue; seen.add(src); const n = el("section", {}, el("div", { class: "clip" }), el("p", {}, r.title)); n.src = src; box.append(n); watch.observe(n); } };
+          const more = async () => { if (busy || !d.next) return; busy = true; const n = await ask(d.next); busy = false; d.next = n.error ? null : n.next; if (n.results) { d.results.push(...n.results); addAll(n.results); } };
+          const show = (i) => {
+            if (i === on) return; on = i;
+            [...box.children].forEach((n, j) => { const c = n.firstChild; if (j !== i) c.replaceChildren(); else if (!c.firstChild) c.append(el("iframe", { src: n.src, title: "TikTok video", allow: "autoplay; encrypted-media; fullscreen", referrerpolicy: "strict-origin-when-cross-origin" })); });
+            if (i > box.children.length - 4) more();
+          };
+          watch = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) show([...box.children].indexOf(e.target)); }, { root: box, threshold: 0.6 });
+          addAll(d.results); if (!box.children.length) return null;
+          box.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); step(e.key === "ArrowDown" ? 1 : -1); } });
+          return [box, el("div", { class: "updown" }, el("button", { "aria-label": "Previous video", html: ico("M5 15l7-7 7 7"), onclick: () => step(-1) }), el("button", { "aria-label": "Next video", html: ico("M5 9l7 7 7-7"), onclick: () => step(1) }))];
+        };
         const fill = (d) => {
+          if (p.name === "TikTok") { const f = feed(d); if (f) return view.replaceChildren(...f); }
           calm(); box.replaceChildren(...d.results.map(card)); state.textContent = d.results.length ? "Results from DuckDuckGo" + (p.name ? " for " + p.name : "") + ". Tap one to open it here." : "Nothing found. Try fewer or different words.";
           if (d.next && d.results.length) { const more = el("button", { class: "go", onclick: async () => { more.disabled = true; more.textContent = "Loading\u2026"; const n = await ask(d.next); if (n.error) { more.disabled = false; more.textContent = "Try again"; return; } d.results.push(...n.results.filter((r) => !d.results.some((o) => o.url === r.url))); d.next = n.next; fill(d); } }, "More results"); box.append(more); }
         };
         const ask = async (fields) => { try { const r = await fetch("/api/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(fields) }); return await r.json(); } catch { return { error: "offline" }; } };
         if (found.has(p.key)) return fill(found.get(p.key));
-        const stop = (t.stop = new AbortController()), d = await ask({ q: (p.site ? "site:" + p.site + " " : "") + p.q });
+        const stop = (t.stop = new AbortController()), d = await ask({ q: (p.site ? "site:" + p.site + " " : "") + p.q + (p.name === "TikTok" ? " video" : "") });
+        // TikTok searches also return topic pages, so look one page further when few are videos.
+        if (p.name === "TikTok" && d.next && d.results.filter((r) => /\/video\/\d/.test(r.url)).length < 5) { const n = await ask(d.next); if (!n.error) { d.results.push(...n.results); d.next = n.next; } }
         if (stop.signal.aborted) return;
         if (!d.error) { found.set(p.key, d); return fill(d); }
         calm(); state.textContent = { blocked: "DuckDuckGo is limiting this server right now.", offline: "Couldn't reach your Sumi server.", session: "You've been signed out." }[d.error] || "DuckDuckGo didn't answer.";

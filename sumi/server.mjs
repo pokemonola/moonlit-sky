@@ -433,7 +433,8 @@ function embedUrl(address, parent) {
     if (p === "/playlist" && /^[\w-]+$/.test(list || "")) return "https://www.youtube-nocookie.com/embed/videoseries?list=" + list;
   }
   if (h === "open.spotify.com" && (m = /^\/(?:intl-[\w-]+\/)?(track|album|playlist|artist|episode|show)\/(\w+)/.exec(p))) return "https://open.spotify.com/embed/" + m[1] + "/" + m[2];
-  if (h === "tiktok.com" && (m = /\/video\/(\d+)/.exec(p))) return "https://www.tiktok.com/embed/v2/" + m[1];
+  if (h === "tiktok.com" && (m = /\/video\/(\d+)/.exec(p))) return "https://www.tiktok.com/player/v1/" + m[1] + "?autoplay=1&loop=1&rel=0&music_info=1&description=1";
+  if (h === "tiktok.com" && (m = /^\/@([\w.]{2,30})\/?$/.exec(p))) return "https://www.tiktok.com/embed/@" + m[1];
   if (h === "twitch.tv" && (m = /^\/videos\/(\d+)/.exec(p))) return "https://player.twitch.tv/?video=" + m[1] + "&parent=" + parent;
   if (h === "twitch.tv" && (m = /^\/(\w{3,25})\/?$/.exec(p)) && !/^(directory|search|settings|downloads|login|signup|jobs|store|turbo)$/.test(m[1])) return "https://player.twitch.tv/?channel=" + m[1] + "&parent=" + parent;
   return null;
