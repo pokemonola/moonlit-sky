@@ -386,25 +386,11 @@ function loginPage(error) {
 <form method="post" action="/login"><h1>Sumi</h1><label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required autofocus><button>Unlock</button><p role="alert">${esc(error)}</p></form></html>`;
 }
 
-// ---------- Self-test: opens a fixed list of public pages through this proxy and shows how each went ----------
-const CHECKS = ["https://example.com/", "https://en.wikipedia.org/wiki/Duck", "https://html.duckduckgo.com/html/?q=duck", "https://lite.duckduckgo.com/lite/?q=duck", "https://www.bing.com/search?q=duck", "https://search.brave.com/search?q=duck", "https://www.mojeek.com/search?q=duck", "https://www.google.com/search?q=duck", "https://m.youtube.com/", "https://www.tiktok.com/", "https://www.roblox.com/", "https://old.reddit.com/", "https://www.reddit.com/", "https://discord.com/", "https://weather.gc.ca/", "https://news.ycombinator.com/", "https://www.cbc.ca/news", "https://www.gutenberg.org/"];
+// ---------- Self-test: runs a few fixed searches, to show whether search and the internet connection work ----------
 let checked = null;
 async function check(res) {
-  if (!checked || Date.now() - checked.at > 300e3) {
-    const token = pass("proxy", 0.1), one = async (site) => {
-      let url = `/p/${token}/${site.replace("://", "/")}`, hops = 0;
-      try {
-        for (;;) {
-          const r = await fetch(`http://127.0.0.1:${PORT}${url}`, { redirect: "manual", signal: AbortSignal.timeout(25000), headers: { host: "localhost", "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", accept: "text/html,application/xhtml+xml,*/*;q=0.8", "accept-language": "en-CA,en;q=0.9", "sec-fetch-dest": "iframe" } });
-          const to = r.headers.get("location");
-          if (to && hops++ < 6) { url = to; continue; }
-          const t = await r.text(), at = url.split("/").slice(4, 6).join("/");
-          return `${site} -> ${r.status}, ${t.length} characters, ${hops} redirects, ended at ${at}, title: ${(/<title[^>]*>([^<]*)/i.exec(t)?.[1] || "none").trim().slice(0, 70)}`;
-        }
-      } catch (e) { return `${site} -> failed: ${e.cause?.code || e.name}`; }
-    };
-    checked = { at: Date.now(), text: Promise.all([...["funny cats", "site:youtube.com/watch minecraft", "site:tiktok.com roblox video"].map((q) => lookFor(q).then((d) => `search "${q}" -> ${d.results.length} results: ${d.results.slice(0, 4).map((x) => x.url.slice(0, 70)).join(" , ")}`, (e) => `search "${q}" -> failed: ${e.message}`)), ...CHECKS.map(one)]) };
-  }
+  if (!checked || Date.now() - checked.at > 300e3) checked = { at: Date.now(), text: Promise.all(["funny cats", "youtube video minecraft", "tiktok video roblox", "open.spotify.com drake"].map((q) => lookFor(q).then(
+    (d) => `search "${q}": ${d.results.length} results, ${d.results.filter((x) => embedUrl(x.url, "x")).length} playable`, (e) => `search "${q}": failed, ${e.message}`))) };
   send(res, 200, "Sumi self-test\n\n" + (await checked.text).join("\n"));
 }
 

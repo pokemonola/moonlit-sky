@@ -821,18 +821,23 @@ void main(){
         };
         const fill = (d) => {
           if (p.name === "TikTok") { const f = feed(d); if (f) return view.replaceChildren(...f); }
-          calm(); box.replaceChildren(...d.results.map(card)); state.textContent = d.results.length ? "Results from Bing" + (p.name ? " for " + p.name : "") + ". Tap one to open it here." : "Nothing found. Try fewer or different words.";
+          calm(); box.replaceChildren(...d.results.map(card)); state.textContent = d.results.length ? "Results from Bing" + (p.name ? " for " + p.name : "") + ". Tap one to open it here." + (d.none ? " Nothing playable turned up, so these are ordinary web results." : "") : "Nothing found. Try fewer or different words.";
           if (d.next && d.results.length) { const more = el("button", { class: "go", onclick: async () => { more.disabled = true; more.textContent = "Loading\u2026"; const n = await ask(d.next); if (n.error) { more.disabled = false; more.textContent = "Try again"; return; } d.results.push(...n.results.filter((r) => !d.results.some((o) => o.url === r.url))); d.next = n.next; fill(d); } }, "More results"); box.append(more); }
         };
         const ask = async (fields) => { try { const r = await fetch("/api/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(fields) }); return await r.json(); } catch { return { error: "offline" }; } };
         if (found.has(p.key)) return fill(found.get(p.key));
-        const stop = (t.stop = new AbortController()), d = await ask({ q: (p.site ? "site:" + p.site + " " : "") + p.q + (p.name === "TikTok" ? " video" : "") });
-        // TikTok searches also return topic pages, so look one page further when few are videos.
-        if (p.name === "TikTok" && d.next && d.results.filter((r) => /\/video\/\d/.test(r.url)).length < 5) { const n = await ask(d.next); if (!n.error) { d.results.push(...n.results); d.next = n.next; } }
+        const stop = (t.stop = new AbortController()), lead = { YouTube: "youtube video ", TikTok: "tiktok video ", Spotify: "open.spotify.com " }[p.name] || "";
+        let d = await ask({ q: lead + p.q });
+        // Inside YouTube, TikTok and Spotify, keep only what can play here, looking a few pages deep.
+        if (p.site && !d.error) {
+          const mine = (l) => l.filter((r) => embedOf(r.url, location.hostname) && playerOf(r.url)?.name === p.name), all = d.results; let good = mine(all), next = d.next;
+          for (let i = 0; i < 3 && good.length < 8 && next && !stop.signal.aborted; i++) { const n = await ask(next); if (n.error) break; next = n.next; good.push(...mine(n.results).filter((r) => !good.some((o) => o.url === r.url))); }
+          d = good.length ? { results: good, next: null } : { results: all, next, none: true };
+        }
         if (stop.signal.aborted) return;
         if (!d.error) { found.set(p.key, d); return fill(d); }
         calm(); state.textContent = { blocked: "Search is busy right now.", offline: "Couldn't reach your Sumi server.", session: "You've been signed out." }[d.error] || "Search didn't answer.";
-        box.replaceChildren(d.error === "session" ? el("button", { class: "go", onclick: () => location.reload() }, "Sign in again") : el("div", { class: "doors" }, el("button", { class: "go", onclick: () => t.show() }, "Try again"), el("button", { class: "go", onclick: () => t.go("https://www.bing.com/search?q=" + encodeURIComponent((p.site ? "site:" + p.site + " " : "") + p.q)) }, "Open Bing itself")));
+        box.replaceChildren(d.error === "session" ? el("button", { class: "go", onclick: () => location.reload() }, "Sign in again") : el("div", { class: "doors" }, el("button", { class: "go", onclick: () => t.show() }, "Try again"), el("button", { class: "go", onclick: () => t.go("https://www.bing.com/search?q=" + encodeURIComponent((p.name ? p.name + " " : "") + p.q)) }, "Open Bing itself")));
       }
       tabs.push(t); byFrame.add(t); views.append(view); cur = t; draw();
       if (text) t.go(text); else if (!small()) q.focus();
