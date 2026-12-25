@@ -368,7 +368,7 @@ function send(res, status, text) { res.writeHead(status, { "content-type": "text
 function page(res, html, status = 200) {
   res.writeHead(status, {
     "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "referrer-policy": "no-referrer",
-    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src 'self' https://www.youtube-nocookie.com https://open.spotify.com https://www.tiktok.com https://player.twitch.tv; connect-src 'self'; img-src data: blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src 'self' https://www.youtube-nocookie.com https://open.spotify.com https://www.tiktok.com https://player.twitch.tv; connect-src 'self'; img-src data: blob:; media-src blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   });
   res.end(html);
 }

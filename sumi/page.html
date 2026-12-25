@@ -155,12 +155,29 @@ textarea.note{position:absolute;inset:0;width:100%;height:100%;resize:none;borde
 .clip iframe{background:#000}.updown{position:absolute;right:10px;bottom:8px;display:flex;gap:8px;z-index:3}.updown button{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#2a2c3ad9;border:1px solid #ffffff4d;box-shadow:inset 0 1px 0 #ffffff66}.updown svg{width:22px;height:22px}
 .small{display:inline-block;padding:10px 0;color:var(--dim)}
 .page{overscroll-behavior:contain}.hero .find{grid-column:1/-1;margin:0}.hero .find input{background:#ffffff2e;border-color:#ffffff59}.hit .read-in{padding-right:14px}
+.win{--glass:#171a28b3}
+#film{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#clock em{display:block;font-style:normal;font-weight:600;font-size:1.15rem;margin-bottom:4px;text-shadow:0 1px 8px #00000099}#clock b{font-size:clamp(4.2rem,11vw,8.6rem);font-weight:600;letter-spacing:-.045em}#clock span{display:block;margin-top:8px}
+#clock{top:calc(32px + 9vh);width:100%}
+body:not(.launch) #icons{display:none}
+#shade{position:fixed;inset:0;z-index:8000;background:#060a1c80;-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5)}
+#icons,#icons:is(*){z-index:8001}.launch #icons{position:fixed;left:50%;transform:translateX(-50%);top:50px;bottom:98px;width:min(760px,94vw);display:grid;grid-auto-flow:row;grid-template:none;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:14px 4px;align-content:safe center;justify-items:center;overflow-y:auto;padding:10px 0}
+#dock.wide{overflow-x:auto;justify-content:flex-start;scrollbar-width:none;overscroll-behavior-x:contain}#dock.wide::after{display:none}
+#dock u{position:absolute;left:50%;bottom:calc(100% + 12px);transform:translateX(-50%);padding:5px 11px;border-radius:9px;background:#14172bf0;border:1px solid #ffffff33;font-size:.8rem;font-weight:600;white-space:nowrap;text-decoration:none;opacity:0;pointer-events:none}
+@media(hover:hover){#dock:not(.wide)>*:hover u{opacity:1}}
+.maker{display:grid;gap:14px;padding:12px 18px 24px}.maker label{display:grid;gap:6px;font-weight:600;font-size:.88rem;color:var(--dim)}.maker input:not([type=color]),.maker textarea{width:100%;min-width:0;padding:11px 14px;border-radius:13px;background:var(--field);border:1px solid #ffffff33;font-size:16px;color:var(--text)}
+.maker textarea{min-height:190px;font-family:ui-monospace,Menlo,monospace;font-size:14px;line-height:1.45;resize:vertical;white-space:pre;overflow:auto}
+.trio{display:grid;grid-template-columns:1fr 78px 78px;gap:9px}.pal{display:flex;flex-wrap:wrap;gap:8px}.pal button{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:#ffffff1c;border:2px solid #0000}.pal svg{width:21px;height:21px}.pal.hue button{border-radius:50%;background:var(--c)}.pal [aria-pressed=true]{border-color:#fff}.pal input{width:86px!important}
+.maker h3{margin:0;font-size:1rem}.show{height:300px;border-radius:16px;overflow:hidden;border:1px solid #ffffff33;background:#fff;position:relative}.show iframe,.made{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.go.main{background:var(--blue)}.go.bad{color:#ffb0a8}
+@media(max-width:640px){#clock{top:calc(32px + 9vh)}#dock{gap:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<canvas id="wall" aria-hidden="true"></canvas><canvas id="gl" aria-hidden="true" hidden></canvas><canvas id="air" aria-hidden="true"></canvas>
-<div id="clock"><span></span><b></b></div>
+<canvas id="wall" aria-hidden="true"></canvas><video id="film" aria-hidden="true" muted loop playsinline autoplay hidden></video><canvas id="gl" aria-hidden="true" hidden></canvas><canvas id="air" aria-hidden="true"></canvas>
+<div id="clock"><em></em><b></b><span></span></div>
+<div id="shade" hidden></div>
 <header id="menu"></header>
 <main id="icons"></main>
 <button id="pill">Search the web</button>
@@ -176,7 +193,7 @@ textarea.note{position:absolute;inset:0;width:100%;height:100%;resize:none;borde
   const ico = (d, fill) => `<svg viewBox="0 0 24 24" aria-hidden="true" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}><path d="${d}"/></svg>`;
   const I = { x: ico("M6 6l12 12M18 6L6 18"), min: ico("M5 12h14"), max: ico("M5 5h14v14H5z"), back: ico("M15 5l-7 7 7 7"), fwd: ico("M9 5l7 7-7 7"), re: ico("M20 11a8 8 0 1 0-2 6M20 5v6h-6"), plus: ico("M12 5v14M5 12h14"), out: ico("M8 16L18 6M9 6h9v9"), home: ico("M4 11l8-7 8 7v9h-5v-6H9v6H4z") };
   // Saved things: kept on this device at once, in this browser only.
-  const KEYS_SAVED = ["note", "sites", "wall", "snake", "look", "before", "opens"], mem = {}, changed = new Set(), timers = {};
+  const KEYS_SAVED = ["note", "sites", "wall", "snake", "look", "before", "opens", "look3", "apps"], mem = {}, changed = new Set(), timers = {};
   let noteBox = null;
   for (const k of KEYS_SAVED) { try { const v = localStorage.getItem("sumi-" + k); if (v !== null) mem[k] = JSON.parse(v); } catch {} }
   const saved = (k, d) => mem[k] ?? d;
@@ -189,6 +206,9 @@ textarea.note{position:absolute;inset:0;width:100%;height:100%;resize:none;borde
 
   // ---------- Wallpaper: ink strokes torn off a mountain ridge ----------
   const WALLS = {
+    nebula: { name: "Blue nebula", gl: true, base: "#040a24" },
+    aurora: { name: "Aurora", gl: true, base: "#04121c" },
+    neon: { name: "Neon drive", gl: true, base: "#14042c" },
     hole: { name: "Black hole", gl: true, base: "#020208" },
     galaxy: { name: "Galaxy", gl: true, space: true },
     liquid: { name: "Liquid", gl: true, base: "#2a1460" },
@@ -199,7 +219,9 @@ textarea.note{position:absolute;inset:0;width:100%;height:100%;resize:none;borde
     tide: { name: "Night tide", sky: "#03101a", ink: "#051624", paper: "#bfeaf5", mid: "#17506b", moon: "#e9fbff", air: "#9fe3f7" },
     paper: { name: "Daylight", sky: "#7d8a8c", ink: "#14191b", paper: "#fbfaf5", mid: "#4d5a5d", moon: "#ff5a3c", air: "#ffffff" },
   };
-  let wall = WALLS[saved("wall", "hole")] ? saved("wall", "hole") : "hole";
+  // The new look arrives with its own wallpaper once. After that, whatever was picked stays.
+  if (!saved("look3", false)) { save("wall", "nebula"); save("look3", true); }
+  let wall = WALLS[saved("wall", "nebula")] ? saved("wall", "nebula") : "nebula";
   function paint(cv, key, W, H, dpr) {
     const c = WALLS[key], g = cv.getContext("2d");
     cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
@@ -453,6 +475,37 @@ vec2 wave(vec2 c){ for (int i = 0; i < 4; i++) { vec2 d = c - W[i].xy; float l =
 vec3 finish(vec3 c, vec2 at){ c = 1. - exp(-c * 1.3); vec2 v = at / R - .5; c *= 1. - dot(v, v) * .55; return c + (hash(gl_FragCoord.xy + T) - .5) / 200.; }
 `;
   const GL_SCENES = {
+    nebula: `void main(){
+  vec2 at = vec2(gl_FragCoord.x, R.y * S - gl_FragCoord.y) / S, c = wave(at); vec2 dm = c - M; c -= dm * exp(-dot(dm, dm) / 16000.) * P * .4;
+  vec2 b = (c - .5 * R) / max(R.x, R.y) * 1.5, q = b * 2.1 + vec2(T * .012, -T * .006);
+  float a = fbm(q), w = fbm(q + vec2(a * 2.4, -a * 1.7) + 3.), f = fbm(q * 2.6 + w * 2.2), d = w * .75 + f * .42;
+  float body = smoothstep(.42, .86, d + .16 * exp(-dot(b - vec2(-.1, .12), b - vec2(-.1, .12)) * 3.)), hot = smoothstep(.7, 1.02, d + .1);
+  vec3 col = vec3(.006, .012, .05) + body * mix(vec3(.02, .1, .55), vec3(.1, .45, 1.1), f) + hot * vec3(.55, .85, 1.2) * .9;
+  col += pow(fbm(q * 1.3 + 9.), 4.) * vec3(.55, .16, 1.) * .8; col *= 1. - .55 * smoothstep(.5, .8, fbm(q * 3.4 - w)) * (1. - hot);
+  col += field(b + T * .004, 34., .16) * 1.4 + field(b * 1.4 + vec2(T * .007, 0.), 70., .2) * .8 + field(b + vec2(T * .014, -T * .01), 13., .1) * vec3(.7, .9, 1.3) * 2.;
+  gl_FragColor = vec4(finish(col + glow * vec3(.15, .4, 1.) * .5, at), 1.);
+}`,
+    aurora: `void main(){
+  vec2 at = vec2(gl_FragCoord.x, R.y * S - gl_FragCoord.y) / S, c = wave(at); vec2 u = c / R; float asp = min(R.x / R.y, 1.8), x = (u.x - .5) * asp;
+  vec3 col = mix(vec3(.004, .012, .05), vec3(.01, .09, .13), u.y) + field(vec2(x, u.y), 44., .14) * (1. - u.y);
+  float pull = (M.x / R.x - .5) * P;
+  for (int i = 0; i < 4; i++) { float k = float(i), y = .3 + k * .1 + .13 * sin(x * (2.2 + k * .5) + T * (.14 + k * .03) + k * 1.9 + pull) + .07 * noise(vec2(x * 4. + T * .1, k * 7.));
+    float up = y - u.y, ray = .45 + .8 * noise(vec2(x * 26. + k * 11., T * .3)); float lit = (up > 0. ? exp(-up * 6.5) : exp(up * 60.)) * ray;
+    col += lit * mix(vec3(.05, 1., .55), vec3(.55, .2, 1.), clamp(up * 3.2 + k * .16, 0., 1.)) * .52; }
+  float ridge = .84 - .07 * abs(sin(x * 5.1 + 1.)) - .05 * noise(vec2(x * 9., 2.)) - .012 * noise(vec2(x * 60., 5.));
+  col = mix(col, vec3(.004, .012, .022), smoothstep(ridge, ridge + .004, u.y));
+  gl_FragColor = vec4(finish(col + glow * vec3(.1, .9, .6) * .3, at), 1.);
+}`,
+    neon: `void main(){
+  vec2 at = vec2(gl_FragCoord.x, R.y * S - gl_FragCoord.y) / S, c = wave(at); vec2 u = c / R; float asp = R.x / R.y, h = .56; vec2 p = vec2((u.x - .5) * asp, u.y - h); p.x += (M.x / R.x - .5) * P * .04;
+  vec3 col = mix(vec3(.02, .005, .1), vec3(.55, .06, .5), pow(clamp(u.y / h, 0., 1.), 2.6)) + field(vec2(p.x, u.y), 40., .13) * (1. - u.y * 1.4);
+  float sun = length(p + vec2(0., .13)), rad = min(.2, asp * .3), cut = smoothstep(.35, .5, abs(fract(p.y * 46. - T * .25) - .5) + clamp(-p.y - .12, 0., 1.) * 6.);
+  col = mix(col, mix(vec3(1.6, .15, .8), vec3(1.8, 1.1, .25), clamp(-p.y * 3.4, 0., 1.)), smoothstep(rad, rad - .004, sun) * cut); col += exp(-max(sun - rad, 0.) * 9.) * vec3(.8, .1, .55) * .5;
+  float hill = .02 + .1 * noise(vec2(p.x * 5. + 3., 1.)) * smoothstep(.06, .4, abs(p.x)); if (-p.y < hill && p.y < 0.) col = vec3(.03, .005, .09) + smoothstep(.006, 0., abs(-p.y - hill)) * vec3(.1, .9, 1.2);
+  if (p.y > 0.) { float z = .11 / (p.y + .004); vec2 g = vec2(p.x * z * 5.5, z * 3. + T * .9), e = abs(fract(g) - .5); float wd = .03 + .012 * z; float ln = smoothstep(.5 - wd * 2., .5, e.x) + smoothstep(.5 - wd * 2., .5, e.y);
+    col = vec3(.02, .004, .07) + ln * vec3(1., .12, 1.) * exp(-z * .16) * .9 + exp(-p.y * 22.) * vec3(1., .2, .7); }
+  gl_FragColor = vec4(finish(col + glow * vec3(1., .3, .9) * .4, at), 1.);
+}`,
     galaxy: `void main(){
   vec2 at = vec2(gl_FragCoord.x, R.y * S - gl_FragCoord.y) / S, c = wave(at);
   vec2 dm = c - M; float l2 = dot(dm, dm), E = 3600. * P; c = M + dm * (1. - E / (l2 + E * .55 + 60.));
@@ -555,10 +608,14 @@ void main(){
   // Sharpness adapts to the device: drop it if frames come late.
   let sharp = Math.min(devicePixelRatio || 1, 2) * (small() ? 0.62 : 0.5), late = 0;
   const clock0 = performance.now() - 14000, seconds = (now) => (now - clock0) / 1000;
+  const film = document.getElementById("film");
+  addEventListener("pointerup", () => { if (!film.hidden && film.paused && !still.matches) film.play().catch(() => {}); }, true);
   function repaint() {
     W = innerWidth; H = innerHeight;
     const c = WALLS[wall], d = Math.min(devicePixelRatio || 1, 2);
     lit = !!(c.gl && drawGL?.(wall, W, H, sharp * (wall === "hole" ? 0.8 : 1), seconds(performance.now())));
+    if (film.dataset.of !== (c.video || "")) { film.dataset.of = c.video || ""; if (c.video) { film.src = c.video; film.muted = true; if (!still.matches) film.play().catch(() => {}); } else { film.removeAttribute("src"); film.load(); } }
+    film.hidden = !c.video;
     glCv.hidden = !lit; if (!lit) paint(wallCv, wall, W, H, d);
     const ad = c.space ? d : 1;
     airCv.width = W * ad; airCv.height = H * ad; ag.setTransform(ad, 0, 0, ad, 0, 0);
@@ -852,8 +909,8 @@ void main(){
         const pickIt = el("button", { id: "w-" + k, "aria-pressed": String(k === wall), onclick: () => { wall = k; save("wall", k); repaint(); draw("w-" + k); } }, cv, el("span", {}, WALLS[k].name));
         return !WALLS[k].pic ? pickIt : el("div", { class: "mine" }, pickIt, el("button", { class: "bin", "aria-label": "Remove " + WALLS[k].name, html: I.x, onclick: () => { dropWall(k); draw(); } }));
       }));
-      const said = el("p", { class: "dim", role: "status" }, note), file = el("input", { type: "file", accept: "image/*", multiple: "", hidden: "", onchange: async () => { if (!file.files.length) return; said.textContent = "Adding\u2026"; const msg = await addWalls([...file.files]); draw("w-add", msg); } });
-      walls.prepend(el("button", { id: "w-add", class: "plus", onclick: () => file.click() }, el("i", { html: I.plus }), el("span", {}, "Add your own")), file);
+      const said = el("p", { class: "dim", role: "status" }, note), file = el("input", { type: "file", accept: "image/*,video/*", multiple: "", hidden: "", onchange: async () => { if (!file.files.length) return; said.textContent = "Adding\u2026"; const msg = await addWalls([...file.files]); draw("w-add", msg); } });
+      walls.prepend(el("button", { id: "w-add", class: "plus", onclick: () => file.click() }, el("i", { html: I.plus }), el("span", {}, "Add photo or video")), file);
       const chips = (k, tryIt) => el("div", { class: "chips" }, ...Object.entries(LOOK[k]).map(([v, name]) => el("button", { id: k + "-" + v, "aria-pressed": String(L[k] === v), ...(tryIt ? { "data-quiet": "" } : {}), onclick: (e) => {
         set(k, v); const b = e.currentTarget.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
         if (k === "sound") { playSound(v); tapFx(x, y); } else if (k === "fx") { tapFx(x, y, v); playSound(); }
@@ -881,10 +938,11 @@ void main(){
     { id: "notes", name: "Notes", color: "#f0a500", icon: ico("M6 3h9l4 4v14H6zM9 10h7M9 14h7M9 18h4"), open: openNotes },
     { id: "calc", name: "Calculator", color: "#4a4d57", icon: ico("M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"), open: openCalc },
     { id: "snake", name: "Snake", color: "#1d9a5b", icon: ico("M4 18h9a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h9M18 6h2"), open: openSnake },
+    { id: "maker", name: "App Maker", color: "#8b5cf6", icon: ico("M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"), open: () => openMaker() },
     { id: "settings", name: "Settings", color: "#5b6070", icon: ico("M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"), open: openSettings },
   ];
-  const G = { play: ico("M8 5.5v13l11-6.5z", true), book: ico("M12 7c-2-2-5-2.5-9-2.5v13c4 0 7 .5 9 2.5 2-2 5-2.5 9-2.5v-13c-4 0-7 .5-9 2.5zM12 7v13"), music: ico("M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"), chat: ico("M4 5h16v11h-9l-5 4v-4H4zM8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"), sky: ico("M8 4v-1M3 9H2M4.5 5.5l-.7-.7M11.5 5.5l.7-.7M5 11a3.5 3.5 0 1 1 6-3.5M9 20h8.5a3.5 3.5 0 0 0 .5-7 5.5 5.5 0 0 0-10.5 1A3 3 0 0 0 9 20z"), find: ico("M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20"), code: ico("M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"), news: ico("M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12.5h7M7 16h4"), bag: ico("M5 8h14l1 12H4zM9 8a3 3 0 0 1 6 0"), pic: ico("M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9h.01"), game: ico("M7 8h10a5 5 0 0 1 4.5 7.5c-1 2-3 2-4.5.5l-1-1H8l-1 1c-1.5 1.5-3.5 1.5-4.5-.5A5 5 0 0 1 7 8zM8 10.5v3M6.5 12h3M15.5 11h.01M17.5 13h.01") };
-  const KINDS = [[/youtu|vimeo|twitch|tiktok|netflix|disneyplus|primevideo|crunchyroll/, "play", "#f0446a"], [/wikipedia|britannica|gutenberg|archive\.org|goodreads/, "book", "#6d7cf5"], [/spotify|soundcloud|music\.|bandcamp|genius/, "music", "#12a67c"], [/reddit|discord|quora|threads|(^|\.)x\.com|twitter|facebook/, "chat", "#f2703a"], [/weather|meteo/, "sky", "#2f9df0"], [/duckduckgo|google\.|(^|\.)bing\./, "find", "#7a58e8"], [/github|stackoverflow|npmjs|pypi|developer\./, "code", "#4a5568"], [/amazon|ebay|etsy|shop|bestbuy|walmart/, "bag", "#d9932b"], [/instagram|pinterest|flickr|unsplash/, "pic", "#c64bb0"], [/roblox|steam|(^|\.)ign\.|gamespot|minecraft|nintendo|xbox|playstation|poki/, "game", "#2fae62"], [/news|cbc\.|bbc\.|cnn|nytimes|theguardian|reuters|globalnews|apnews/, "news", "#c9403a"]];
+  const G = { swipe: ico("M7 3h10v18H7zM10.5 9v6l4.5-3z"), play: ico("M8 5.5v13l11-6.5z", true), book: ico("M12 7c-2-2-5-2.5-9-2.5v13c4 0 7 .5 9 2.5 2-2 5-2.5 9-2.5v-13c-4 0-7 .5-9 2.5zM12 7v13"), music: ico("M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"), chat: ico("M4 5h16v11h-9l-5 4v-4H4zM8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"), sky: ico("M8 4v-1M3 9H2M4.5 5.5l-.7-.7M11.5 5.5l.7-.7M5 11a3.5 3.5 0 1 1 6-3.5M9 20h8.5a3.5 3.5 0 0 0 .5-7 5.5 5.5 0 0 0-10.5 1A3 3 0 0 0 9 20z"), find: ico("M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20"), code: ico("M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"), news: ico("M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12.5h7M7 16h4"), bag: ico("M5 8h14l1 12H4zM9 8a3 3 0 0 1 6 0"), pic: ico("M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9h.01"), game: ico("M7 8h10a5 5 0 0 1 4.5 7.5c-1 2-3 2-4.5.5l-1-1H8l-1 1c-1.5 1.5-3.5 1.5-4.5-.5A5 5 0 0 1 7 8zM8 10.5v3M6.5 12h3M15.5 11h.01M17.5 13h.01") };
+  const KINDS = [[/tiktok/, "swipe", "#e8417f"], [/youtu|vimeo|twitch|netflix|disneyplus|primevideo|crunchyroll/, "play", "#f0446a"], [/wikipedia|britannica|gutenberg|archive\.org|goodreads/, "book", "#6d7cf5"], [/spotify|soundcloud|music\.|bandcamp|genius/, "music", "#12a67c"], [/reddit|discord|quora|threads|(^|\.)x\.com|twitter|facebook/, "chat", "#f2703a"], [/weather|meteo/, "sky", "#2f9df0"], [/duckduckgo|google\.|(^|\.)bing\./, "find", "#7a58e8"], [/github|stackoverflow|npmjs|pypi|developer\./, "code", "#4a5568"], [/amazon|ebay|etsy|shop|bestbuy|walmart/, "bag", "#d9932b"], [/instagram|pinterest|flickr|unsplash/, "pic", "#c64bb0"], [/roblox|steam|(^|\.)ign\.|gamespot|minecraft|nintendo|xbox|playstation|poki/, "game", "#2fae62"], [/news|cbc\.|bbc\.|cnn|nytimes|theguardian|reuters|globalnews|apnews/, "news", "#c9403a"]];
   // A drawn icon for the kind of site, or its first letter on a colour of its own.
   function siteLook(url, name) {
     const h = host(url), k = KINDS.find(([re]) => re.test(h));
@@ -892,24 +950,71 @@ void main(){
     let n = 0; for (const c of h) n = (n * 31 + c.charCodeAt(0)) >>> 0;
     return { letter: [...(name || h)][0].toUpperCase(), color: `hsl(${n % 360} 62% 46%)` };
   }
+  // ---------- App Maker: build an app from a website or your own code ----------
+  let made = saved("apps", []);
+  const PAINTS = ["#ff6b4a", "#ff9f2e", "#f2c12e", "#54c14a", "#1fb8a6", "#2f8cff", "#6d6cf5", "#a35cf0", "#ec4f9b", "#55607a"];
+  const madeApps = () => made.map((a) => ({ id: "made:" + a.id, name: a.name, color: a.color, pin: a.pin, ...(G[a.icon] ? { icon: G[a.icon] } : { letter: a.icon || [...a.name][0] }), open: () => runMade(a) }));
+  // Your code runs sealed in its own frame: it can't read your notes, settings or the rest of Sumi.
+  const codeFrame = (a, cls = "") => el("iframe", { class: cls, sandbox: "allow-scripts allow-forms allow-modals", title: a.name, srcdoc: a.code });
+  function runMade(a) {
+    if (a.kind === "site") return openBrowser(a.url, "made:" + a.id, a.name);
+    openWindow("made:" + a.id, a.name, a.w, a.h).body.append(codeFrame(a, "made"));
+  }
+  const STARTER = '<!DOCTYPE html>\n<meta name="viewport" content="width=device-width">\n<style>\n  body { font-family: system-ui; text-align: center; padding: 40px;\n         background: #14204a; color: white; }\n  button { font-size: 22px; padding: 14px 28px; border-radius: 99px; }\n</style>\n<h1 id="n">0</h1>\n<button onclick="n.textContent++">Tap me</button>';
+  function openMaker() {
+    const box = el("div", { class: "maker" }); openWindow("maker", "App Maker", 560, 640).body.append(box);
+    const blank = () => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: "", kind: "site", url: "", code: STARTER, icon: "play", color: PAINTS[5], pin: true, w: 780, h: 520 });
+    let a = blank();
+    (function draw(say = "") {
+      const isNew = !made.some((m) => m.id === a.id), field = (k, label, attrs = {}) => { const i = el("input", { "aria-label": label, autocomplete: "off", ...attrs, oninput: () => { a[k] = attrs.type === "number" ? Number(i.value) : i.value; i.setCustomValidity(""); } }); i.value = a[k]; return i; };
+      const name = field("name", "Name", { placeholder: "My app", maxlength: "20" }), url = field("url", "Address", { placeholder: "example.com", autocapitalize: "none", inputmode: "url" });
+      const code = el("textarea", { "aria-label": "Code", spellcheck: "false", autocapitalize: "none", oninput: () => { a.code = code.value; } }); code.value = a.code;
+      const show = el("div", { class: "show", hidden: "" }), one = (on, attrs, inside) => el("button", { type: "button", "aria-pressed": String(on), ...attrs }, ...(inside ? [inside] : []));
+      const press = (e) => { for (const b of e.currentTarget.parentNode.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === e.currentTarget)); };
+      const emoji = el("input", { "aria-label": "Or type an emoji", placeholder: "Emoji", maxlength: "8", oninput: () => { if (emoji.value.trim()) { a.icon = emoji.value.trim(); for (const b of emoji.parentNode.querySelectorAll("button")) b.setAttribute("aria-pressed", "false"); } } }); if (!G[a.icon]) emoji.value = a.icon;
+      const status = el("p", { class: "dim", role: "status" }, say);
+      const check = () => {
+        if (a.kind === "site") { const u = asUrl(a.url); if (!u) { url.setCustomValidity("Enter an address like example.com"); url.reportValidity(); return false; } a.url = u; }
+        a.name = a.name.trim() || (a.kind === "site" ? host(a.url).slice(0, 20) : "My app"); a.w = Math.min(1600, Math.max(280, a.w || 780)); a.h = Math.min(1200, Math.max(220, a.h || 520)); return true;
+      };
+      const install = () => { if (!check()) return false; made = isNew ? [...made, { ...a }] : made.map((m) => m.id === a.id ? { ...a } : m); save("apps", made); icons(); return true; };
+      const swap = (k) => () => { a.kind = k; draw(); };
+      box.replaceChildren(
+        made.length ? el("div", { class: "chips" }, ...made.map((m) => el("button", { type: "button", "aria-pressed": String(m.id === a.id), onclick: () => { a = { ...m }; draw(); } }, m.name)), el("button", { type: "button", "aria-pressed": String(isNew), onclick: () => { a = blank(); draw(); } }, "New app")) : "",
+        el("div", { class: "trio" }, el("label", {}, "Name", name), el("label", {}, "Width", field("w", "Width", { type: "number", inputmode: "numeric" })), el("label", {}, "Height", field("h", "Height", { type: "number", inputmode: "numeric" }))),
+        el("h3", {}, "Icon"), el("div", { class: "pal" }, ...Object.keys(G).map((k) => { const b = one(a.icon === k, { "aria-label": "Icon " + k, onclick: (e) => { a.icon = k; emoji.value = ""; press(e); } }); b.innerHTML = G[k]; return b; }), emoji),
+        el("h3", {}, "Colour"), el("div", { class: "pal hue" }, ...PAINTS.map((c, i) => one(a.color === c, { "aria-label": "Colour " + (i + 1), style: "--c:" + c, onclick: (e) => { a.color = c; press(e); } }))),
+        el("div", { class: "chips" }, one(a.kind === "site", { id: "mk-site", onclick: swap("site") }, "Website"), one(a.kind === "code", { id: "mk-code", onclick: swap("code") }, "Code"), one(a.pin, { id: "mk-pin", onclick: (e) => { a.pin = !a.pin; e.currentTarget.setAttribute("aria-pressed", String(a.pin)); } }, "Pin to dock")),
+        a.kind === "site" ? el("label", {}, "Address", url) : el("label", {}, "HTML, CSS and JavaScript", code), show,
+        el("div", { class: "chips" },
+          el("button", { type: "button", class: "go main", id: "mk-install", onclick: () => { if (install()) draw(isNew ? a.name + " is installed. Find it in " + (a.pin ? "the dock and " : "") + "All apps." : "Saved."); } }, isNew ? "Install app" : "Save changes"),
+          el("button", { type: "button", class: "go", id: "mk-preview", onclick: () => { if (!check()) return; show.hidden = false; show.replaceChildren(a.kind === "code" ? codeFrame(a) : el("iframe", { sandbox: "allow-scripts allow-forms", title: "Preview", src: embedOf(a.url, location.hostname) ? "about:blank" : P + a.url.replace(/^(https?):\/\//i, "$1/") })); } }, "Preview"),
+          isNew ? "" : el("button", { type: "button", class: "go", onclick: () => { if (install()) launch(madeApps().find((m) => m.id === "made:" + a.id)); } }, "Launch"),
+          isNew ? "" : el("button", { type: "button", class: "go bad", onclick: () => { made = made.filter((m) => m.id !== a.id); save("apps", made); icons(); a = blank(); draw("Deleted."); } }, "Delete")), status);
+    })();
+  }
+
   const siteApps = () => sites.map((s) => ({ id: "site:" + s[1], name: s[0], ...siteLook(s[1], s[0]), open: () => openBrowser(s[1], "site:" + s[1], s[0]) }));
   const tile = (a) => { const t = el("div", { class: "tile", style: "--c:" + a.color }); a.icon ? (t.innerHTML = a.icon) : (t.textContent = a.letter); return t; };
   const dock = document.getElementById("dock");
   let all = [];
   function icons() {
-    all = [...APPS, ...siteApps()];
-    document.getElementById("icons").style.gridTemplateRows = small() ? "" : `repeat(${Math.max(2, Math.min(7, (innerHeight - 140) / 96 | 0))},auto)`;
-    document.getElementById("icons").replaceChildren(...all.slice(0, small() ? (innerHeight > 700 ? 16 : 12) : 24).map((a, i) => el("button", { class: "app", style: "--i:" + i, onclick: (e) => launch(a, e.currentTarget.firstChild) }, tile(a), el("span", {}, a.name))));
-    dock.replaceChildren(...all.slice(0, Math.max(4, Math.min(14, Math.floor((innerWidth - 28) / 57)))).map((a) => { const b = el("button", { "aria-label": a.name, title: a.name, onclick: (e) => launch(a, e.currentTarget) }, tile(a)); b.dataset.id = a.id; return b; }));
+    all = [...APPS, ...madeApps(), ...siteApps()];
+    document.getElementById("icons").replaceChildren(...all.map((a, i) => el("button", { class: "app", style: "--i:" + i, onclick: (e) => { const from = e.currentTarget.firstChild; launch(a, from); grid(false); } }, tile(a), el("span", {}, a.name))));
+    const apps = el("button", { "aria-label": "All apps", onclick: () => grid() }, tile({ color: "#3a3f5c", icon: ico("M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z") }), el("u", {}, "All apps"));
+    dock.replaceChildren(apps, ...all.filter((a) => a.pin !== false).map((a) => { const b = el("button", { "aria-label": a.name, onclick: (e) => { grid(false); launch(a, e.currentTarget); } }, tile(a), el("u", {}, a.name)); b.dataset.id = a.id; return b; }));
+    dock.classList.toggle("wide", dock.scrollWidth > dock.clientWidth + 2);
     dockState();
   }
+  function grid(on = !document.body.classList.contains("launch")) { document.body.classList.toggle("launch", on); shade.hidden = !on; }
+  const shade = document.getElementById("shade"); shade.addEventListener("click", () => grid(false)); addEventListener("keydown", (e) => { if (e.key === "Escape") grid(false); });
   function dockState() {
     const top = wins.filter((w) => !w.node.hidden).sort((a, b) => b.node.style.zIndex - a.node.style.zIndex)[0];
     document.querySelector("#menu b").textContent = top ? top.name : "Sumi";
     for (const b of dock.children) b.classList.toggle("on", wins.some((w) => w.app === b.dataset.id));
   }
   dock.addEventListener("pointermove", (e) => {
-    if (e.pointerType !== "mouse" || still.matches) return;
+    if (e.pointerType !== "mouse" || still.matches || dock.classList.contains("wide")) return;
     for (const b of dock.children) { const far = Math.abs(e.clientX - dock.getBoundingClientRect().left - b.offsetLeft - 24); const k = Math.max(0, 1 - far / 120); b.style.transform = `translateY(${-k * 6}px) scale(${1 + k * 0.32})`; }
   });
   dock.addEventListener("pointerleave", () => { for (const b of dock.children) b.style.transform = ""; });
@@ -917,7 +1022,12 @@ void main(){
   const mark = el("button", { "aria-label": "Settings", html: ico("M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z", true), onclick: () => launch(APPS.find((a) => a.id === "settings")) }), bar = el("time");
   document.getElementById("menu").append(mark, el("b", {}, "Sumi"), el("button", { "aria-label": "Search", html: ico("M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20"), onclick: spotlight }), bar);
   const time = document.querySelector("#clock b"), day = document.querySelector("#clock span");
-  const tick = () => { const d = new Date(); time.textContent = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/i, ""); day.textContent = d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }); bar.textContent = (small() ? "" : d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + "  ") + time.textContent; };
+  const tick = () => {
+    const d = new Date(), h = d.getHours(), hm = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/i, "");
+    document.querySelector("#clock em").textContent = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+    time.textContent = hm + ":" + String(d.getSeconds()).padStart(2, "0"); day.textContent = d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+    bar.textContent = (small() ? "" : d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + "  ") + hm;
+  };
   tick(); setInterval(tick, 1000);
   let wide = innerWidth; addEventListener("resize", () => { if (innerWidth === wide && small()) return; wide = innerWidth; repaint(); icons(); });
   const pill = document.getElementById("pill"); pill.insertAdjacentHTML("afterbegin", G.find); pill.addEventListener("click", spotlight);
@@ -930,22 +1040,29 @@ void main(){
     const u = URL.createObjectURL(blob), im = new Image();
     try { im.src = u; await im.decode(); const k = Math.min(1, most / Math.max(im.naturalWidth, im.naturalHeight)), cv = el("canvas", { width: Math.max(1, im.naturalWidth * k | 0), height: Math.max(1, im.naturalHeight * k | 0) }), g = cv.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height); return cv; } finally { URL.revokeObjectURL(u); }
   };
+  const firstFrame = (f) => new Promise((ok, no) => {
+    const v = el("video", { playsinline: "", muted: "", preload: "auto" }), u = URL.createObjectURL(f), end = (fn, x) => { clearTimeout(limit); URL.revokeObjectURL(u); fn(x); }, limit = setTimeout(() => end(no, new Error("slow")), 12000);
+    v.muted = true; v.onerror = () => end(no, new Error("video")); v.onloadeddata = () => { v.currentTime = Math.min(0.1, v.duration / 2 || 0); };
+    v.onseeked = () => { const k = Math.min(1, 1600 / Math.max(v.videoWidth, v.videoHeight)), cv = el("canvas", { width: Math.max(1, v.videoWidth * k | 0), height: Math.max(1, v.videoHeight * k | 0) }); cv.getContext("2d").drawImage(v, 0, 0, cv.width, cv.height); end(ok, cv); };
+    v.src = u; v.load();
+  });
   async function addWalls(files) {
-    let last = null, bad = 0, unsaved = false;
+    let last = null, bad = 0, big = 0, unsaved = false;
     for (const f of files) {
       try {
-        const pic = await toCanvas(f, 2400), id = "my-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name = f.name.replace(/\.\w+$/, "").slice(0, 24) || "My picture";
-        WALLS[id] = { name, pic }; last = id;
-        try { const b = await new Promise((ok) => pic.toBlob(ok, "image/jpeg", 0.88)); const data = await b.arrayBuffer(); await shelf("readwrite", (t) => t.put({ id, name, data })); } catch { unsaved = true; }
+        const moving = f.type.startsWith("video/"); if (moving && f.size > 80e6) { big++; continue; }
+        const pic = moving ? await firstFrame(f) : await toCanvas(f, 2400), id = "my-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name = f.name.replace(/\.\w+$/, "").slice(0, 24) || "My picture";
+        WALLS[id] = { name, pic, video: moving ? URL.createObjectURL(f) : "" }; last = id;
+        try { const b = await new Promise((ok) => pic.toBlob(ok, "image/jpeg", 0.88)); const data = await b.arrayBuffer(), clip = moving ? await f.arrayBuffer() : null; await shelf("readwrite", (t) => t.put({ id, name, data, clip, type: f.type })); } catch { unsaved = true; }
       } catch { bad++; }
     }
     if (last) { wall = last; save("wall", wall); repaint(); }
-    return bad ? "Some files couldn't be opened. Use a photo, PNG or JPEG." : unsaved ? "Added, but this browser couldn't save it, so it'll be gone after a reload." : "";
+    return big ? "That video is over 80 MB. Trim it or pick a shorter one." : bad ? "Some files couldn't be opened. Try another photo, or an MP4 or MOV video." : unsaved ? "Added, but this browser couldn't save it, so it'll be gone after a reload." : "";
   }
-  function dropWall(id) { delete WALLS[id]; thumbs.delete(id); shelf("readwrite", (t) => t.delete(id)).catch(() => {}); if (wall === id) { wall = "hole"; save("wall", wall); repaint(); } }
+  function dropWall(id) { delete WALLS[id]; thumbs.delete(id); shelf("readwrite", (t) => t.delete(id)).catch(() => {}); if (wall === id) { wall = "nebula"; save("wall", wall); repaint(); } }
   (async () => {
-    const want = saved("wall", "hole");
-    try { for (const w of await shelf("readonly", (t) => t.getAll())) { WALLS[w.id] = { name: w.name, pic: await toCanvas(new Blob([w.data], { type: "image/jpeg" }), 2400) }; if (w.id === want && saved("wall") === want) { wall = want; repaint(); } } } catch {}
+    const want = saved("wall", "nebula");
+    try { for (const w of await shelf("readonly", (t) => t.getAll())) { WALLS[w.id] = { name: w.name, pic: await toCanvas(new Blob([w.data], { type: "image/jpeg" }), 2400), video: w.clip ? URL.createObjectURL(new Blob([w.clip], { type: w.type })) : "" }; if (w.id === want && saved("wall") === want) { wall = want; repaint(); } } } catch {}
   })();
   repaint(); icons(); applyCursor(); requestAnimationFrame(air);
   setTimeout(() => document.body.classList.add("ready"), 1300);
