@@ -647,7 +647,10 @@ void main(){
     [/(^|\.)tiktok\.com$/, "TikTok", "tiktok.com", "Search TikTok, then tap a video to play it here."],
     [/(^|\.)twitch\.tv$/, "Twitch", "", "Type a channel's name to watch it live here."],
   ];
-  const playerOf = (u) => { const p = PLAYERS.find(([re]) => re.test(host(u))); return p && { name: p[1], site: p[2], hint: p[3] }; };
+  // Apps on the phone, opened by their own link type. Tapping one leaves Sumi for the real app.
+  const PHONE_APPS = [[/(^|\.)roblox\.com$/, "Roblox", "roblox://"], [/(^|\.)youtube\.com$|^youtu\.be$/, "YouTube", "youtube://"], [/(^|\.)tiktok\.com$/, "TikTok", "snssdk1233://"], [/(^|\.)spotify\.com$/, "Spotify", "spotify://"], [/(^|\.)twitch\.tv$/, "Twitch", "twitch://"], [/(^|\.)discord\.com$/, "Discord", "discord://"], [/(^|\.)instagram\.com$/, "Instagram", "instagram://"]];
+  const appOf = (u) => PHONE_APPS.find(([re]) => re.test(host(u)));
+  const playerOf = (u) => { const p = PLAYERS.find(([re]) => re.test(host(u))); if (p) return { name: p[1], site: p[2], hint: p[3], find: true }; const a = appOf(u); return a && new URL(u).pathname === "/" ? { name: a[1], hint: "This opens the real " + a[1] + " app, with your account. You need the app on this device." } : null; };
   const found = new Map(); // finished searches, so Back is instant
   const byFrame = new Set();
   addEventListener("message", (e) => {
@@ -725,8 +728,8 @@ void main(){
       }
       function lobby(d, p) {
         const s = siteLook(p.url), q = el("input", { type: "search", "aria-label": "Search " + d.name, placeholder: d.site ? "Search " + d.name : "Channel name", autocomplete: "off", autocapitalize: "none", enterkeyhint: "search", maxlength: "200" });
-        view.replaceChildren(el("div", { class: "read" }, el("div", { class: "hero", style: "--c:" + s.color }, tile(s), el("div", {}, el("small", {}, host(p.url)), el("h2", {}, d.name)),
-          el("form", { class: "find", onsubmit: (e) => { e.preventDefault(); const text = q.value.trim(); if (!text) return; q.blur(); d.site ? t.find(text, d) : t.go("https://www.twitch.tv/" + encodeURIComponent(text.replace(/\s+/g, "").toLowerCase())); } }, q, el("button", { class: "goto", "aria-label": "Search", html: G.find }))), el("p", {}, d.hint)));
+        view.replaceChildren(el("div", { class: "read" }, el("div", { class: "hero", style: "--c:" + s.color }, tile(s), el("div", {}, el("small", {}, host(p.url)), el("h2", {}, d.name)), appOf(p.url) ? el("a", { class: "watch", href: appOf(p.url)[2] }, "Open the " + d.name + " app", el("i", { html: I.out })) : "",
+          !d.find ? "" : el("form", { class: "find", onsubmit: (e) => { e.preventDefault(); const text = q.value.trim(); if (!text) return; q.blur(); d.site ? t.find(text, d) : t.go("https://www.twitch.tv/" + encodeURIComponent(text.replace(/\s+/g, "").toLowerCase())); } }, q, el("button", { class: "goto", "aria-label": "Search", html: G.find }))), el("p", {}, d.hint)));
       }
       async function results(p) {
         const state = el("p", { class: "dim", role: "status" }, "Searching\u2026"), box = el("div", { class: "text" }), wait = el("div", { class: "wait", "aria-hidden": "true" }, el("i"), el("i"), el("i")), bar = el("div", { class: "load" });
@@ -841,7 +844,7 @@ void main(){
   }
 
   // ---------- Icons and dock ----------
-  let sites = saved("sites", [["DuckDuckGo", "https://duckduckgo.com/"], ["YouTube", "https://www.youtube.com/"], ["Roblox", "https://www.roblox.com/"], ["Wikipedia", "https://en.wikipedia.org/wiki/Main_Page"], ["Spotify", "https://open.spotify.com/"], ["Reddit", "https://www.reddit.com/"], ["Weather", "https://weather.gc.ca/"]]);
+  let sites = saved("sites", [["DuckDuckGo", "https://duckduckgo.com/"], ["YouTube", "https://www.youtube.com/"], ["Roblox", "https://www.roblox.com/"], ["TikTok", "https://www.tiktok.com/"], ["Wikipedia", "https://en.wikipedia.org/wiki/Main_Page"], ["Spotify", "https://open.spotify.com/"], ["Reddit", "https://www.reddit.com/"], ["Weather", "https://weather.gc.ca/"]]);
   const APPS = [
     { id: "browser", name: "Browser", color: "#1e86f0", icon: ico("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"), open: () => openBrowser() },
     { id: "notes", name: "Notes", color: "#f0a500", icon: ico("M6 3h9l4 4v14H6zM9 10h7M9 14h7M9 18h4"), open: openNotes },
