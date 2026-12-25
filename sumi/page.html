@@ -714,7 +714,7 @@ void main(){
   const PHONE_APPS = [[/(^|\.)roblox\.com$/, "Roblox", "roblox://"], [/(^|\.)youtube\.com$|^youtu\.be$/, "YouTube", "youtube://"], [/(^|\.)tiktok\.com$/, "TikTok", "snssdk1233://"], [/(^|\.)spotify\.com$/, "Spotify", "spotify://"], [/(^|\.)twitch\.tv$/, "Twitch", "twitch://"], [/(^|\.)discord\.com$/, "Discord", "discord://"], [/(^|\.)instagram\.com$/, "Instagram", "instagram://"]];
   const IDEAS = { TikTok: ["Funny", "Roblox", "Football", "Cooking", "Satisfying", "Pets"], YouTube: ["Roblox", "Funny", "Music videos", "Football highlights"] };
   const appOf = (u) => PHONE_APPS.find(([re]) => re.test(host(u)));
-  const playerOf = (u) => { const p = PLAYERS.find(([re]) => re.test(host(u))); if (p) return { name: p[1], site: p[2], hint: p[3], find: true }; const a = appOf(u); return a && new URL(u).pathname === "/" ? { name: a[1], hint: "This opens the real " + a[1] + " app, with your account. You need the app on this device." } : null; };
+  const playerOf = (u) => { const p = PLAYERS.find(([re]) => re.test(host(u))); if (p) return { name: p[1], site: p[2], hint: p[3], find: true }; const a = appOf(u); return a && new URL(u).pathname === "/" ? { name: a[1], web: true, hint: "The website opens in this window. Playing games and logging in need the real app." } : null; };
   const found = new Map(); // finished searches, so Back is instant
   const byFrame = new Set();
   addEventListener("message", (e) => {
@@ -760,16 +760,17 @@ void main(){
         push(item) { t.past = t.past.slice(0, t.at + 1); t.past.push(item); t.at++; },
         go(text, title, note) {
           let url = asUrl(text);
-          // The full DuckDuckGo page needs scripts that don't work here. Its simple version does.
-          if (url && /^(www\.)?duckduckgo\.com$/.test(new URL(url).hostname)) { const s = new URL(url).searchParams.get("q"); url = "https://html.duckduckgo.com/html/" + (s ? "?q=" + encodeURIComponent(s) : ""); }
+          // DuckDuckGo doesn't answer this server, so its searches run through Sumi's own search.
+          if (url && /(^|\.)duckduckgo\.com$/.test(new URL(url).hostname)) { const q = new URL(url).searchParams.get("q"); if (!q) return t.hint("DuckDuckGo can't be reached from this server, so search here instead."); url = null; text = q; }
           t.push(url ? { url, title, note } : { q: text, key: text }); t.show();
         },
+        hint(text) { const n = view.querySelector(".start p"); if (n) n.textContent = text; else { t.go("https://www.bing.com/"); } draw(); },
         find(text, p) { t.push({ q: text, name: p.name, site: p.site, key: p.name + "|" + text }); t.show(); },
         step(n) { if (t.past[t.at + n]) { t.at += n; t.show(); } },
         show() {
           t.stop?.abort(); t.frame = null; t.wait = false; view.scrollTop = 0;
           const p = t.past[t.at], player = p.url && playerOf(p.url), play = p.url && embedOf(p.url, location.hostname);
-          if (play) embed(play); else if (player) lobby(player, p); else if (p.url) frame(p); else results(p);
+          if (play) embed(play); else if (player && !p.web) lobby(player, p); else if (p.url) frame(p); else results(p);
           draw();
         },
         // The page inside reports where it is, for the address bar and history.
@@ -792,10 +793,10 @@ void main(){
       }
       function lobby(d, p) {
         const s = siteLook(p.url), q = el("input", { type: "search", "aria-label": "Search " + d.name, placeholder: d.site ? "Search " + d.name : "Channel name", autocomplete: "off", autocapitalize: "none", enterkeyhint: "search", maxlength: "200" });
-        view.replaceChildren(el("div", { class: "read" }, el("div", { class: "hero", style: "--c:" + s.color }, tile(s), el("div", {}, el("small", {}, host(p.url)), el("h2", {}, d.name)), appOf(p.url) && !d.find ? el("a", { class: "watch", href: appOf(p.url)[2] }, "Open the " + d.name + " app", el("i", { html: I.out })) : "",
+        view.replaceChildren(el("div", { class: "read" }, el("div", { class: "hero", style: "--c:" + s.color }, tile(s), el("div", {}, el("small", {}, host(p.url)), el("h2", {}, d.name)), d.web ? el("button", { class: "watch", onclick: () => { p.web = true; t.show(); } }, "Open the website here") : "",
           !d.find ? "" : el("form", { class: "find", onsubmit: (e) => { e.preventDefault(); const text = q.value.trim(); if (!text) return; q.blur(); /^@[\w.]+$/.test(text) && d.name === "TikTok" ? t.go("https://www.tiktok.com/" + text) : d.site ? t.find(text, d) : t.go("https://www.twitch.tv/" + encodeURIComponent(text.replace(/\s+/g, "").toLowerCase())); } }, q, el("button", { class: "goto", "aria-label": "Search", html: G.find }))), el("p", {}, d.hint),
           IDEAS[d.name] ? el("div", { class: "doors" }, ...IDEAS[d.name].map((n) => el("button", { class: "go", onclick: () => t.find(n, d) }, n))) : "",
-          d.find && appOf(p.url) ? el("a", { class: "small", href: appOf(p.url)[2] }, "Open the " + d.name + " app instead") : ""));
+          appOf(p.url) ? el("a", { class: "small", href: appOf(p.url)[2] }, "Open the " + d.name + " app instead") : ""));
       }
       async function results(p) {
         const state = el("p", { class: "dim", role: "status" }, "Searching\u2026"), box = el("div", { class: "text" }), wait = el("div", { class: "wait", "aria-hidden": "true" }, el("i"), el("i"), el("i")), bar = el("div", { class: "load" });
@@ -820,7 +821,7 @@ void main(){
         };
         const fill = (d) => {
           if (p.name === "TikTok") { const f = feed(d); if (f) return view.replaceChildren(...f); }
-          calm(); box.replaceChildren(...d.results.map(card)); state.textContent = d.results.length ? "Results from DuckDuckGo" + (p.name ? " for " + p.name : "") + ". Tap one to open it here." : "Nothing found. Try fewer or different words.";
+          calm(); box.replaceChildren(...d.results.map(card)); state.textContent = d.results.length ? "Results from Bing" + (p.name ? " for " + p.name : "") + ". Tap one to open it here." : "Nothing found. Try fewer or different words.";
           if (d.next && d.results.length) { const more = el("button", { class: "go", onclick: async () => { more.disabled = true; more.textContent = "Loading\u2026"; const n = await ask(d.next); if (n.error) { more.disabled = false; more.textContent = "Try again"; return; } d.results.push(...n.results.filter((r) => !d.results.some((o) => o.url === r.url))); d.next = n.next; fill(d); } }, "More results"); box.append(more); }
         };
         const ask = async (fields) => { try { const r = await fetch("/api/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(fields) }); return await r.json(); } catch { return { error: "offline" }; } };
@@ -830,8 +831,8 @@ void main(){
         if (p.name === "TikTok" && d.next && d.results.filter((r) => /\/video\/\d/.test(r.url)).length < 5) { const n = await ask(d.next); if (!n.error) { d.results.push(...n.results); d.next = n.next; } }
         if (stop.signal.aborted) return;
         if (!d.error) { found.set(p.key, d); return fill(d); }
-        calm(); state.textContent = { blocked: "DuckDuckGo is limiting this server right now.", offline: "Couldn't reach your Sumi server.", session: "You've been signed out." }[d.error] || "DuckDuckGo didn't answer.";
-        box.replaceChildren(d.error === "session" ? el("button", { class: "go", onclick: () => location.reload() }, "Sign in again") : el("div", { class: "doors" }, el("button", { class: "go", onclick: () => t.show() }, "Try again"), el("button", { class: "go", onclick: () => t.go("https://www.bing.com/search?q=" + encodeURIComponent((p.site ? "site:" + p.site + " " : "") + p.q)) }, "Search Bing here instead")));
+        calm(); state.textContent = { blocked: "Search is busy right now.", offline: "Couldn't reach your Sumi server.", session: "You've been signed out." }[d.error] || "Search didn't answer.";
+        box.replaceChildren(d.error === "session" ? el("button", { class: "go", onclick: () => location.reload() }, "Sign in again") : el("div", { class: "doors" }, el("button", { class: "go", onclick: () => t.show() }, "Try again"), el("button", { class: "go", onclick: () => t.go("https://www.bing.com/search?q=" + encodeURIComponent((p.site ? "site:" + p.site + " " : "") + p.q)) }, "Open Bing itself")));
       }
       tabs.push(t); byFrame.add(t); views.append(view); cur = t; draw();
       if (text) t.go(text); else if (!small()) q.focus();
@@ -932,7 +933,7 @@ void main(){
   }
 
   // ---------- Icons and dock ----------
-  let sites = saved("sites", [["DuckDuckGo", "https://duckduckgo.com/"], ["YouTube", "https://www.youtube.com/"], ["Roblox", "https://www.roblox.com/"], ["TikTok", "https://www.tiktok.com/"], ["Wikipedia", "https://en.wikipedia.org/wiki/Main_Page"], ["Spotify", "https://open.spotify.com/"], ["Reddit", "https://www.reddit.com/"], ["Weather", "https://weather.gc.ca/"]]);
+  let sites = saved("sites", [["YouTube", "https://www.youtube.com/"], ["Roblox", "https://www.roblox.com/"], ["TikTok", "https://www.tiktok.com/"], ["Wikipedia", "https://en.wikipedia.org/wiki/Main_Page"], ["Spotify", "https://open.spotify.com/"], ["Discord", "https://discord.com/"], ["CBC News", "https://www.cbc.ca/news"], ["Free books", "https://www.gutenberg.org/"], ["Weather", "https://weather.gc.ca/"]]);
   const APPS = [
     { id: "browser", name: "Browser", color: "#1e86f0", icon: ico("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"), open: () => openBrowser() },
     { id: "notes", name: "Notes", color: "#f0a500", icon: ico("M6 3h9l4 4v14H6zM9 10h7M9 14h7M9 18h4"), open: openNotes },

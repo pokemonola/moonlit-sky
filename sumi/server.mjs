@@ -403,13 +403,23 @@ async function check(res) {
         }
       } catch (e) { return `${site} -> failed: ${e.cause?.code || e.name}`; }
     };
-    checked = { at: Date.now(), text: Promise.all(CHECKS.map(one)) };
+    checked = { at: Date.now(), text: Promise.all([...["funny cats", "site:youtube.com/watch minecraft", "site:tiktok.com roblox video"].map((q) => lookFor(q).then((d) => `search "${q}" -> ${d.results.length} results: ${d.results.slice(0, 4).map((x) => x.url.slice(0, 70)).join(" , ")}`, (e) => `search "${q}" -> failed: ${e.message}`)), ...CHECKS.map(one)]) };
   }
   send(res, 200, "Sumi self-test\n\n" + (await checked.text).join("\n"));
 }
 
-// ---------- Search: a small relay to DuckDuckGo's plain results page ----------
-const FIELDS = ["q", "s", "nextParams", "v", "o", "dc", "api", "vqd", "kl", "df"];
+// ---------- Search: Bing's plain results feed (DuckDuckGo doesn't answer requests from most hosting companies) ----------
+const plain = (t) => unescapeAttr(unescapeAttr(t.replace(/<!\[CDATA\[|\]\]>/g, "")).replace(/<[^>]*>/g, "")).replace(/&#(x[\da-f]+|\d+);/gi, (a, n) => { const c = /^x/i.test(n) ? parseInt(n.slice(1), 16) : +n; return c > 0 && c <= 0x10ffff ? String.fromCodePoint(c) : ""; }).replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+async function lookFor(q, from = 1, agent = "Mozilla/5.0") {
+  const r = await fetch("https://www.bing.com/search?" + new URLSearchParams({ q, format: "rss", first: String(from), count: "20" }), { headers: { "user-agent": agent, "accept-language": "en-CA,en;q=0.9" }, signal: AbortSignal.timeout(12000) });
+  const xml = await r.text();
+  if (!r.ok || !/<rss\b/i.test(xml)) throw Object.assign(new Error("search " + r.status), { blocked: true });
+  const pick = (item, tag) => new RegExp("<" + tag + ">([\\s\\S]*?)</" + tag + ">").exec(item)?.[1] || "", results = [];
+  for (const [item] of xml.matchAll(/<item>[\s\S]*?<\/item>/g)) {
+    try { const u = new URL(plain(pick(item, "link"))); if (/^https?:$/.test(u.protocol)) results.push({ title: plain(pick(item, "title")) || u.hostname, url: u.href, snippet: plain(pick(item, "description")) }); } catch {}
+  }
+  return { results, next: results.length >= 5 && from < 100 ? { q, from: from + results.length } : null };
+}
 async function search(req, res) {
   const json = (status, data) => { res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(data)); };
   let origin = ""; try { origin = new URL(req.headers.origin).host; } catch {}
@@ -417,34 +427,10 @@ async function search(req, res) {
   if (!signedIn(req)) return json(401, { error: "session" });
   let raw = ""; for await (const c of req) { raw += c; if (raw.length > 8000) return json(413, { error: "input" }); }
   let input; try { input = JSON.parse(raw); } catch { return json(400, { error: "input" }); }
-  const body = new URLSearchParams();
-  for (const k of FIELDS) if (typeof input?.[k] === "string" && input[k].length <= 500) body.set(k, input[k]);
-  if (!body.get("q")?.trim()) return json(400, { error: "input" });
-  let r, html;
-  try {
-    r = await fetch("https://html.duckduckgo.com/html/", { method: "POST", headers: { "accept-language": "en" }, body, signal: AbortSignal.timeout(10000) });
-    html = await r.text();
-  } catch { return json(502, { error: "unreachable" }); }
-  if ([202, 403, 429].includes(r.status) || html.includes("anomaly-modal")) return json(503, { error: "blocked" });
-  if (!r.ok) return json(502, { error: "unreachable" });
-
-  const plain = (s) => unescapeAttr(s.replace(/<[^>]*>/g, "")).replace(/&#(x[\da-f]+|\d+);/gi, (a, n) => { const c = /^x/i.test(n) ? parseInt(n.slice(1), 16) : +n; return c > 0 && c <= 0x10ffff ? String.fromCodePoint(c) : ""; }).replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
-  const link = (block, cls) => new RegExp('<a\\b([^>]*class="' + cls + '"[^>]*)>([\\s\\S]*?)</a>').exec(block);
-  const value = (tag, name) => { const m = new RegExp("\\b" + name + '="([^"]*)"').exec(tag); return m ? unescapeAttr(m[1]) : ""; };
-  const results = [];
-  for (const block of html.split(/<div class="result results_links/).slice(1)) {
-    const a = link(block, "result__a"); if (!a) continue;
-    try {
-      let u = new URL(value(a[1], "href"), "https://duckduckgo.com");
-      if (/(^|\.)duckduckgo\.com$/.test(u.hostname)) { if (u.pathname !== "/l/") continue; u = new URL(u.searchParams.get("uddg")); }
-      if (/^https?:$/.test(u.protocol)) results.push({ title: plain(a[2]), url: u.href, snippet: plain(link(block, "result__snippet")?.[2] || "") });
-    } catch {}
-  }
-  let next = null;
-  for (const [form] of html.matchAll(/<form[\s\S]*?<\/form>/g)) if (/value="Next"/.test(form)) {
-    next = {}; for (const [tag] of form.matchAll(/<input[^>]*>/g)) { const n = value(tag, "name"); if (FIELDS.includes(n)) next[n] = value(tag, "value"); }
-  }
-  json(200, { results, next });
+  const q = typeof input?.q === "string" ? input.q.trim().slice(0, 500) : "", from = Number.isInteger(input?.from) ? Math.min(200, Math.max(1, input.from)) : 1;
+  if (!q) return json(400, { error: "input" });
+  try { json(200, await lookFor(q, from, req.headers["user-agent"])); }
+  catch (e) { console.error("Search failed:", e.message); json(e.blocked ? 503 : 502, { error: e.blocked ? "blocked" : "unreachable" }); }
 }
 
 // The official player for a video, song or stream, or null. Used here and in the page.
